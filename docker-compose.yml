@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: wordpress_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: RootMySQL2026!Seguro
+      MYSQL_DATABASE: wordpress_crm
+      MYSQL_USER: wp_carlos
+      MYSQL_PASSWORD: CrmProject2026!Seguro
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - wp_network
+
+  wordpress:
+    image: wordpress:latest
+    container_name: wordpress_app
+    restart: always
+    depends_on:
+      - db
+    ports:
+      - "8081:80" # Fallback - acceso directo sin SSL
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: wordpress_crm
+      WORDPRESS_DB_USER: wp_carlos
+      WORDPRESS_DB_PASSWORD: CrmProject2026!Seguro
+      WORDPRESS_TABLE_PREFIX: wp_
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_MEMORY_LIMIT', '256M');
+        define('WP_MAX_MEMORY_LIMIT', '512M');
+        /* SSL - Proxy inverso (Caddy) */
+        if (isset($$_SERVER['HTTP_X_FORWARDED_PROTO']) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+            $$_SERVER['HTTPS'] = 'on';
+        }
+        define('FORCE_SSL_ADMIN', true);
+    volumes:
+      - wp_data:/var/www/html
+    networks:
+      - wp_network
+      - caddy_network # Red compartida con Caddy para SSL
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: wordpress_phpmyadmin
+    restart: always
+    depends_on:
+      - db
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      MYSQL_ROOT_PASSWORD: RootMySQL2026!Seguro
+    networks:
+      - wp_network
+
+volumes:
+  db_data:
+  wp_data:
+
+
+networks:
+  wp_network:
+    driver: bridge
+  caddy_network:
+    external: true # Red del Caddy existente (n8n)
